@@ -28,7 +28,9 @@ jobs:
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       # A published release is checked with its own scripts; run by hand, with the branch's,
-      # so an older release can be checked again after the check itself was fixed.
+      # so an older release can be checked again after the check itself was fixed. The installer
+      # that runs is the checkout's, and only when the published one is the same file: once
+      # packaging/repo/install.sh has changed on the branch, run this by hand from the release's tag.
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || env.RELEASE_TAG }}

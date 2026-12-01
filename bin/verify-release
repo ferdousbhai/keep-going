@@ -9,11 +9,16 @@ case "$arch" in x86_64|aarch64) ;; *) echo "Unsupported architecture: $arch" >&2
 [[ $(uname -m) == "$arch" ]] || { echo 'A native runner is required.' >&2; exit 1; }
 cd "$(dirname "$0")/.."
 releases=https://github.com/ferdousbhai/keep-going/releases/download/v$version
+# The published install.sh is this checkout's, byte for byte, or nothing runs. What runs is then the copy here (the
+# checkout is /source in the root, and the directory the commands start in): no downloaded file is executed.
 exec bin/arch-run env EXPECTED_VERSION="$version" EXPECTED_ARCH="$arch" \
   KEEP_GOING_RELEASES_URL="$releases" bash -euo pipefail -c '
     [[ $(uname -m) == "$EXPECTED_ARCH" ]]
-    curl --fail --location --retry 3 "$KEEP_GOING_RELEASES_URL/install.sh" -o /tmp/install.sh
-    bash /tmp/install.sh
+    published=$(mktemp)
+    curl --fail --location --retry 3 "$KEEP_GOING_RELEASES_URL/install.sh" -o "$published"
+    cmp packaging/repo/install.sh "$published" \
+      || { echo "The install.sh published with $EXPECTED_VERSION is not packaging/repo/install.sh here; check out v$EXPECTED_VERSION and verify from there." >&2; exit 1; }
+    bash packaging/repo/install.sh
     [[ $(pacman -Q keep-going | cut -d" " -f2) == "$EXPECTED_VERSION-1" ]]
     hook=/usr/lib/keep-going/plugins/keep-going/scripts/keep-going.mjs
     test -x "$hook"

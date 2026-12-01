@@ -132,6 +132,42 @@ class VerificationTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse(log.exists())
 
+    # What bin/verify-release hands to the disposable root, run here as far as the installer: the published
+    # install.sh is only compared, and the one that runs is the checkout's.
+    def run_in_root(self, published):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'bin').mkdir()
+            (root / 'tmp').mkdir()
+            (root / 'packaging/repo').mkdir(parents=True)
+            (root / 'bin/verify-release').write_text((ROOT / 'bin/verify-release').read_text())
+            # The stand-in installer says it ran and stops there (7), before the checks of an installed package.
+            (root / 'packaging/repo/install.sh').write_text('echo "ran $0 from $KEEP_GOING_RELEASES_URL" >> "$CALL_LOG"\nexit 7\n')
+            (root / 'published').write_text(published)
+            stubs = root / 'stubs'
+            stubs.mkdir()
+            executable(stubs / 'uname', 'echo aarch64\n')
+            executable(stubs / 'curl', 'echo "curl $*" >> "$CALL_LOG"; while [[ $1 != -o ]]; do shift; done; cp "$PUBLISHED" "$2"\n')
+            executable(root / 'bin/arch-run', 'cd "$(dirname "$0")/.."; exec "$@"\n')
+            log = root / 'calls'
+            env = dict(os.environ, PATH=f'{stubs}:{os.environ["PATH"]}', CALL_LOG=str(log), PUBLISHED=str(root / 'published'), TMPDIR=str(root / 'tmp'))
+            result = subprocess.run(['bash', str(root / 'bin/verify-release'), '0.4.2', 'aarch64'], env=env, capture_output=True, text=True)
+            return result, log.read_text().splitlines()
+
+    def test_the_checkouts_installer_runs_when_the_published_one_is_the_same(self):
+        result, calls = self.run_in_root('echo "ran $0 from $KEEP_GOING_RELEASES_URL" >> "$CALL_LOG"\nexit 7\n')
+        self.assertEqual(result.returncode, 7, result.stderr)
+        self.assertEqual(len(calls), 2, calls)
+        self.assertRegex(calls[0], r'^curl .*https://github\.com/ferdousbhai/keep-going/releases/download/v0\.4\.2/install\.sh -o \S+$')
+        self.assertEqual(calls[1], 'ran packaging/repo/install.sh from https://github.com/ferdousbhai/keep-going/releases/download/v0.4.2')
+
+    def test_a_published_installer_that_differs_is_not_run_and_nor_is_the_checkouts(self):
+        result, calls = self.run_in_root('echo "ran $0, the published one" >> "$CALL_LOG"\n')
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('The install.sh published with 0.4.2 is not packaging/repo/install.sh here', result.stderr)
+        self.assertEqual(len(calls), 1, calls)
+        self.assertTrue(calls[0].startswith('curl '), calls)
+
 
 class PackageBuildTests(unittest.TestCase):
     def test_committed_source_and_provenance(self):
