@@ -93,8 +93,8 @@ On Omarchy and other Arch Linux systems, install the signed package instead
 and register hosts with its `keep-going` command:
 
 ```bash
-curl -fsSLO https://github.com/ferdousbhai/keep-going/releases/download/v0.24.0/install.sh
-echo "da30282070285305551e3ffd69875376e6830f62224a976d529cabcd2ace2afe  install.sh" | sha256sum -c && sudo bash install.sh
+curl -fsSLO https://github.com/ferdousbhai/keep-going/releases/download/v0.25.0/install.sh
+echo "78caffc1c15657ffd583fb9a3eed860d47b20fc9432303ca8869e2b6757cab10  install.sh" | sha256sum -c && sudo bash install.sh
 keep-going --ghost --claude --codex   # as yourself; any host flags above
 ```
 

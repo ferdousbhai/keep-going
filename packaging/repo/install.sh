@@ -3,12 +3,17 @@
 # registers it) from its signed package repository, and keep it updating with
 # the system:
 #
-#   curl -fsSL https://ferdousbhai.com/keep-going/install.sh | sudo bash
+#   sudo bash install.sh
+#
+# The README gives the two lines that download a release's copy of this file
+# and run it only if its SHA-256 is the one written there.
 #
 # Every step is idempotent, so re-running is safe. It trusts the
 # package-signing key (checked against the fingerprint pinned below), adds the
 # [keep-going] repository, installs an Omarchy hook that restores it after
-# `omarchy refresh pacman` rewrites /etc/pacman.conf, and installs the package.
+# `omarchy refresh pacman` rewrites /etc/pacman.conf, and installs the package;
+# a keep-going that was already installed is brought up to the repository's
+# version.
 # The package is arch=any, so one repository serves x86_64 and aarch64.
 #
 # Hooks are per-user. For the user who ran sudo, hooks an earlier
@@ -120,15 +125,19 @@ echo "Adding the [$REPO] repository"
 add_signed_repo "$REPO" "$RELEASES" "$SIGNING_KEY_FINGERPRINT"
 
 echo "Installing ${PACKAGES[*]}"
+sudo=''
+(( EUID == 0 )) || sudo=sudo
 if command -v omarchy-pkg-add >/dev/null; then
   # Omarchy refuses direct `pacman -Syu` (system upgrades go through `omarchy update`), so install
   # the way Omarchy installs its own apps; the next `omarchy update` brings everything current.
   omarchy-pkg-add "${PACKAGES[@]}"
+  # omarchy-pkg-add only adds what is missing. A keep-going that was already
+  # installed is brought to this repository's version (nothing is done where
+  # it is current).
+  $sudo pacman -S --needed --noconfirm "${PACKAGES[@]}"
 else
   # Upgrade and install in one transaction: add_signed_repo has just synced every database, and
   # installing from those without upgrading is a partial upgrade.
-  sudo=''
-  (( EUID == 0 )) || sudo=sudo
   $sudo pacman -Syu --needed --noconfirm "${PACKAGES[@]}"
 fi
 

@@ -27,7 +27,7 @@ def commit_fixture(root, *tags):
 
 class InstallerTests(unittest.TestCase):
     # EUID is read-only in bash, so the root branch is reached by renaming it.
-    def run_installer(self, as_root, sudo_user, migrate_fails=False):
+    def run_installer(self, as_root, sudo_user, migrate_fails=False, omarchy=True):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             binary = root / 'bin'
@@ -51,6 +51,10 @@ class InstallerTests(unittest.TestCase):
             source = (ROOT / 'packaging/repo/install.sh').read_text().replace('/etc/', f'{etc}/')
             if as_root:
                 source = source.replace('EUID', 'TEST_EUID')
+            if not omarchy:
+                # Another Arch system: the installer finds no omarchy-pkg-add (this computer's real one is never reached).
+                self.assertEqual(source.count('command -v omarchy-pkg-add'), 1)
+                source = source.replace('command -v omarchy-pkg-add', 'command -v omarchy-pkg-add-not-here')
             script = root / 'install.sh'
             script.write_text(source)
             log = root / 'calls'
@@ -64,7 +68,17 @@ class InstallerTests(unittest.TestCase):
             self.assertIn('[keep-going]\nSigLevel = Required DatabaseRequired\n', (etc / 'pacman.d/keep-going.conf').read_text())
             self.assertIn(f'Include = {etc}/pacman.d/keep-going.conf', (etc / 'pacman.conf').read_text())
             self.assertTrue((home / '.config/omarchy/hooks/pre-refresh-pacman.d/keep-going').exists())
-            self.assertIn('omarchy-pkg-add keep-going', calls)
+            if omarchy:
+                self.assertIn('omarchy-pkg-add keep-going\n', calls)
+                # A keep-going that was already installed is brought up to date: omarchy-pkg-add only adds what is missing.
+                self.assertIn('pacman -S --needed --noconfirm keep-going\n', calls)
+                self.assertLess(calls.index('omarchy-pkg-add'), calls.index('pacman -S --needed'))
+                self.assertNotIn('-Syu', calls)
+            else:
+                # Upgrade and install in one transaction; nothing of Omarchy's is called.
+                self.assertIn('pacman -Syu --needed --noconfirm keep-going\n', calls)
+                self.assertNotIn('pacman -S --needed', calls)
+                self.assertNotIn('omarchy-pkg-add', calls)
             return calls, result
 
     def test_root_migrates_the_sudo_user(self):
@@ -72,7 +86,7 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('runuser -u alice -- env HOME=', calls)
         self.assertIn('keep-going --migrate HOME=', calls)
         # The migration runs after the package is in place.
-        self.assertLess(calls.index('omarchy-pkg-add'), calls.index('keep-going --migrate'))
+        self.assertLess(calls.index('pacman -S --needed'), calls.index('keep-going --migrate'))
 
     def test_desktop_user_migrates_directly(self):
         calls, _ = self.run_installer(as_root=False, sudo_user='alice')
@@ -82,6 +96,14 @@ class InstallerTests(unittest.TestCase):
     def test_plain_root_registers_nothing(self):
         calls, _ = self.run_installer(as_root=True, sudo_user=None)
         self.assertNotIn('keep-going --migrate', calls)
+
+    def test_without_omarchy_it_upgrades_and_installs_in_one_transaction(self):
+        self.run_installer(as_root=True, sudo_user='alice', omarchy=False)
+        self.run_installer(as_root=False, sudo_user='alice', omarchy=False)
+
+    def test_the_installer_shows_no_download_piped_into_a_shell(self):
+        source = (ROOT / 'packaging/repo/install.sh').read_text()
+        self.assertNotRegex(source, r'\|[ \t]*(sudo[ \t]+)?(ba|z)?sh\b')
 
     def test_failed_migration_still_installs(self):
         calls, result = self.run_installer(as_root=True, sudo_user='alice', migrate_fails=True)
