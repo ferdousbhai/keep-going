@@ -93,9 +93,13 @@ On Omarchy and other Arch Linux systems, install the signed package instead
 and register hosts with its `keep-going` command:
 
 ```bash
-curl -fsSL https://ferdousbhai.com/keep-going/install.sh | sudo bash
+curl -fsSLO https://github.com/ferdousbhai/keep-going/releases/download/v0.24.0/install.sh
+echo "da30282070285305551e3ffd69875376e6830f62224a976d529cabcd2ace2afe  install.sh" | sha256sum -c && sudo bash install.sh
 keep-going --ghost --claude --codex   # as yourself; any host flags above
 ```
+
+The second line runs the installer only if it is the file this page was
+written for (its SHA-256), so nothing unchecked runs as root.
 
 Hooks then run the `keep-going` command (`keep-going hook <host>`), so updates
 arrive with `omarchy update` (or `pacman -Syu`) instead of another `npx` run.

@@ -68,7 +68,10 @@ the release is created only after it passes.
 - Adding a host means: its events in `STOP_EVENTS`, a payload/transcript reader and reviewer in
   `src/keep-going.mjs`, installer support, tests, and the README's host notes.
 - Release: bump `version` in `package.json`, `npm run check` (stamps the manifests), update the
-  pinned-version examples in README.md, commit "Release X.Y.Z", then push an annotated tag made
+  pinned-version examples in README.md (and, if `packaging/repo/install.sh` changed since the
+  last release, the Arch install command there: this version and the file's new SHA-256;
+  `packaging/repo/test.sh` says so and `bin/release` refuses a release whose README names an
+  install.sh that is not its own), commit "Release X.Y.Z", then push an annotated tag made
   with `git tag -a --cleanup=verbatim vX.Y.Z -F notes.md` (without `--cleanup=verbatim` git
   strips the `##` headings). `.github/workflows/release.yml` tests, builds the Arch package and
   drafts the GitHub release from the tag; then `bin/release X.Y.Z` (signing key only in the

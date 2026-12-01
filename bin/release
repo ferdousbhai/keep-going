@@ -17,6 +17,18 @@ source_commit=$(git rev-parse "$tag^{commit}")
 package_version=$(git show "$source_commit:package.json" | sed -n 's/^  "version": "\(.*\)",$/\1/p' | head -1)
 [[ $package_version == "$version" ]] \
   || { echo "package.json at $tag says version ${package_version:-<none>}, not $version." >&2; exit 1; }
+# The README's install command names a release and the SHA-256 its install.sh
+# must have. The file is this release's, and the release it names is this one,
+# or an earlier one that published this same file.
+readme=$(git show "$source_commit:README.md")
+pinned=$(sed -n "s|^curl -fsSLO https://github.com/$gh_repo/releases/download/v\\([0-9.]*\\)/install.sh\$|\\1|p" <<< "$readme" | sort -u)
+pinned_hash=$(sed -n 's/^echo "\([0-9a-f]\{64\}\)  install.sh" | sha256sum -c && sudo bash install.sh$/\1/p' <<< "$readme" | sort -u)
+installer_hash=$(git show "$source_commit:packaging/repo/install.sh" | sha256sum | cut -d' ' -f1)
+if [[ $pinned_hash != "$installer_hash" ]] || { [[ $pinned != "$version" ]] && ! { [[ $pinned =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+  && git show "v$pinned:packaging/repo/install.sh" 2>/dev/null | cmp -s - <(git show "$source_commit:packaging/repo/install.sh"); }; }; then
+  echo "The README installs from v${pinned:-?} with SHA-256 ${pinned_hash:-?}, which is not this release's install.sh. Point it at v$version and $installer_hash, then tag the next version." >&2
+  exit 1
+fi
 remote_commit=$(gh api "repos/$gh_repo/commits/$tag" --jq .sha)
 [[ $source_commit == "$remote_commit" ]] || { echo 'Local and remote tags disagree.' >&2; exit 1; }
 gpg --batch --list-secret-keys "$fingerprint" >/dev/null 2>&1 \

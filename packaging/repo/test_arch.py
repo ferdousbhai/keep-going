@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the installer, package build and release provenance without touching system config or keys."""
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -15,9 +16,9 @@ def executable(path, content):
     path.chmod(0o755)
 
 
-def commit_fixture(root, tag=None):
+def commit_fixture(root, *tags):
     steps = [['init', '-q'], ['add', '.'], ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'fixture']]
-    if tag:
+    for tag in tags:
         steps.append(['tag', tag])
     for args in steps:
         subprocess.run(['git', *args], cwd=root, check=True)
@@ -169,7 +170,7 @@ tar -C pkg -czf "$PKGDEST/keep-going-0.4.2-1-any.pkg.tar.zst" .PKGINFO usr
 
 
 class ReleaseTests(unittest.TestCase):
-    def run_release(self, failure=''):
+    def run_release(self, failure='', pin='0.4.2', tags=('v0.4.2',)):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'bin').mkdir()
@@ -177,7 +178,12 @@ class ReleaseTests(unittest.TestCase):
             (root / 'bin/release').write_text((ROOT / 'bin/release').read_text())
             (root / 'package.json').write_text('{\n  "name": "@ferdousbhai/keep-going",\n  "version": "0.4.2",\n  "type": "module"\n}\n')
             (root / 'packaging/repo/install.sh').write_text('installer fixture\n')
-            commit = commit_fixture(root, 'v0.4.2')
+            # The README's install command names the release whose install.sh it checks, and its SHA-256.
+            checked = hashlib.sha256(b'another installer\n' if failure == 'readme-hash' else b'installer fixture\n').hexdigest()
+            (root / 'README.md').write_text(
+                f'curl -fsSLO https://github.com/ferdousbhai/keep-going/releases/download/v{pin}/install.sh\n'
+                f'echo "{checked}  install.sh" | sha256sum -c && sudo bash install.sh\n')
+            commit = commit_fixture(root, *tags)
             binary = root / 'mocks'
             binary.mkdir()
             log = root / 'calls'
@@ -220,12 +226,15 @@ done
 ''')
             env = dict(os.environ, PATH=f'{binary}:{os.environ["PATH"]}', CALL_LOG=str(log), COMMIT=commit, FAILURE=failure)
             result = subprocess.run(['bash', 'bin/release', '0.4.2'], cwd=root, env=env, capture_output=True, text=True)
-            calls = log.read_text()
+            calls = log.read_text() if log.exists() else ''
             if failure:
                 self.assertNotEqual(result.returncode, 0)
                 self.assertNotIn('gh release upload', calls)
                 if failure in ('source', 'architecture', 'ci'):
                     self.assertNotIn('--detach-sign', calls)
+                if failure.startswith('readme-'):
+                    self.assertEqual(calls, '')
+                    self.assertIn('which is not this release\'s install.sh. Point it at v0.4.2 and', result.stderr)
             else:
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 assets = next(root.glob('target/release-repo-*/assets'))
@@ -241,6 +250,15 @@ done
     def test_wrong_architecture(self): self.run_release('architecture')
     def test_ci_failure(self): self.run_release('ci')
     def test_signing_failure(self): self.run_release('signing')
+
+    def test_a_readme_installing_an_earlier_release_with_this_same_installer(self):
+        self.run_release(pin='0.4.1', tags=('v0.4.1', 'v0.4.2'))
+
+    def test_a_readme_installing_a_release_that_is_not_there_is_refused(self):
+        self.run_release('readme-pin', pin='0.4.1')
+
+    def test_a_readme_checking_another_installer_s_hash_is_refused(self):
+        self.run_release('readme-hash')
 
 
 if __name__ == '__main__':
