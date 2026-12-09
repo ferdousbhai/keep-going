@@ -94,12 +94,13 @@ and register hosts with its `keep-going` command:
 
 ```bash
 curl -fsSLO https://github.com/ferdousbhai/keep-going/releases/download/v0.25.0/install.sh
-echo "78caffc1c15657ffd583fb9a3eed860d47b20fc9432303ca8869e2b6757cab10  install.sh" | sha256sum -c && sudo bash install.sh
+sudo bash -c 'f=$(mktemp) && trap "rm -f $f" EXIT && cp install.sh "$f" && echo "78caffc1c15657ffd583fb9a3eed860d47b20fc9432303ca8869e2b6757cab10  $f" | sha256sum -c && bash "$f"'
 keep-going --ghost --claude --codex   # as yourself; any host flags above
 ```
 
-The second line runs the installer only if it is the file this page was
-written for (its SHA-256), so nothing unchecked runs as root.
+The second line has root copy the installer to a file only root can write,
+check that copy against the SHA-256 this page was written for, and run that
+same copy, so nothing unchecked runs as root.
 
 Hooks then run the `keep-going` command (`keep-going hook <host>`), so updates
 arrive with `omarchy update` (or `pacman -Syu`) instead of another `npx` run.

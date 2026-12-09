@@ -240,7 +240,7 @@ class ReleaseTests(unittest.TestCase):
             checked = hashlib.sha256(b'another installer\n' if failure == 'readme-hash' else b'installer fixture\n').hexdigest()
             (root / 'README.md').write_text(
                 f'curl -fsSLO https://github.com/ferdousbhai/keep-going/releases/download/v{pin}/install.sh\n'
-                f'echo "{checked}  install.sh" | sha256sum -c && sudo bash install.sh\n')
+                f'sudo bash -c \'f=$(mktemp) && trap "rm -f $f" EXIT && cp install.sh "$f" && echo "{checked}  $f" | sha256sum -c && bash "$f"\'\n')
             commit = commit_fixture(root, *tags)
             binary = root / 'mocks'
             binary.mkdir()

@@ -25,9 +25,9 @@ page=../../README.md
 ! grep -nE '\|[[:space:]]+(sudo[[:space:]]+)?(ba|z)?sh([[:space:]]|$)' "$page" \
   || { echo "README.md pipes into a shell: download install.sh, check its SHA-256, then run it" >&2; exit 1; }
 pin=$(sed -n 's|^curl -fsSLO https://github.com/ferdousbhai/keep-going/releases/download/v\([0-9.]*\)/install.sh$|\1|p' "$page")
-pin_hash=$(sed -n 's/^echo "\([0-9a-f]\{64\}\)  install.sh" | sha256sum -c && sudo bash install.sh$/\1/p' "$page")
+pin_hash=$(sed -n "s/^sudo bash -c 'f=\$(mktemp) && trap \"rm -f \$f\" EXIT && cp install.sh \"\$f\" && echo \"\([0-9a-f]\{64\}\)  \$f\" | sha256sum -c && bash \"\$f\"'\$/\1/p" "$page")
 [[ $pin =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $pin_hash =~ ^[0-9a-f]{64}$ ]] \
-  || { echo "README.md needs exactly one checked install command (curl -fsSLO of a release's install.sh, then its SHA-256 checked before sudo bash)" >&2; exit 1; }
+  || { echo "README.md needs exactly one checked install command (curl -fsSLO of a release's install.sh, then root checks a copy of it and runs that copy)" >&2; exit 1; }
 tree_hash=$(sha256sum install.sh | cut -d' ' -f1)
 version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' ../../package.json | head -1)
 pin_note="this tree's install.sh"

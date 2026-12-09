@@ -22,7 +22,7 @@ package_version=$(git show "$source_commit:package.json" | sed -n 's/^  "version
 # or an earlier one that published this same file.
 readme=$(git show "$source_commit:README.md")
 pinned=$(sed -n "s|^curl -fsSLO https://github.com/$gh_repo/releases/download/v\\([0-9.]*\\)/install.sh\$|\\1|p" <<< "$readme" | sort -u)
-pinned_hash=$(sed -n 's/^echo "\([0-9a-f]\{64\}\)  install.sh" | sha256sum -c && sudo bash install.sh$/\1/p' <<< "$readme" | sort -u)
+pinned_hash=$(sed -n "s/^sudo bash -c 'f=\$(mktemp) && trap \"rm -f \$f\" EXIT && cp install.sh \"\$f\" && echo \"\([0-9a-f]\{64\}\)  \$f\" | sha256sum -c && bash \"\$f\"'\$/\1/p" <<< "$readme" | sort -u)
 installer_hash=$(git show "$source_commit:packaging/repo/install.sh" | sha256sum | cut -d' ' -f1)
 if [[ $pinned_hash != "$installer_hash" ]] || { [[ $pinned != "$version" ]] && ! { [[ $pinned =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
   && git show "v$pinned:packaging/repo/install.sh" 2>/dev/null | cmp -s - <(git show "$source_commit:packaging/repo/install.sh"); }; }; then
