@@ -262,6 +262,7 @@ case "$1 $2" in
     printf 'pkgname = keep-going\\npkgver = 0.4.2-1\\narch = %s\\n' "$metadata_arch" > "$dest/meta/.PKGINFO"
     tar -C "$dest/meta" -czf "$dest/keep-going-0.4.2-1-any.pkg.tar.zst" .PKGINFO ;;
   'release view') echo true ;;
+  'release upload') mkdir -p "$UPLOADED" && cp -P -- "${@:7}" "$UPLOADED/" ;;
 esac
 ''')
             executable(binary / 'bsdtar', 'exec tar "$@"\n')
@@ -282,7 +283,7 @@ for suffix in db db.sig files files.sig; do
   ln -s "$repo.$target" "$repo.$suffix"
 done
 ''')
-            env = dict(os.environ, PATH=f'{binary}:{os.environ["PATH"]}', CALL_LOG=str(log), COMMIT=commit, FAILURE=failure)
+            env = dict(os.environ, PATH=f'{binary}:{os.environ["PATH"]}', CALL_LOG=str(log), COMMIT=commit, FAILURE=failure, UPLOADED=str(root / 'uploaded'))
             result = subprocess.run(['bash', 'bin/release', '0.4.2'], cwd=root, env=env, capture_output=True, text=True)
             calls = log.read_text() if log.exists() else ''
             if failure:
@@ -295,7 +296,8 @@ done
                     self.assertIn('which is not this release\'s install.sh. Point it at v0.4.2 and', result.stderr)
             else:
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                assets = next(root.glob('target/release-repo-*/assets'))
+                assets = root / 'uploaded'
+                self.assertEqual(list(root.glob('target/release-repo-*')), [])
                 self.assertTrue((assets / 'keep-going.db').is_file())
                 self.assertFalse((assets / 'keep-going.db').is_symlink())
                 self.assertTrue((assets / 'keep-going-signing-key.asc').exists())

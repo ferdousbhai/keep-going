@@ -53,6 +53,7 @@ gh release view "$tag" --repo "$gh_repo" >/dev/null \
   || { echo "No GitHub release for $tag; the release workflow drafts it." >&2; exit 1; }
 mkdir -p target
 out=$(mktemp -d "$PWD/target/release-repo-$version.XXXXXX")
+trap 'rm -rf "$out"' EXIT
 mkdir "$out/assets"
 gh run download "$run" --repo "$gh_repo" --name keep-going-package --dir "$out/package"
 [[ $(cat "$out/package/source-commit.txt") == "$source_commit" ]] || { echo 'Artifact source commit mismatch.' >&2; exit 1; }
