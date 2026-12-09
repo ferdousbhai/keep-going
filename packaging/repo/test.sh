@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks for the signed-repository installer. add_signed_repo is shared
-# verbatim with the other products' installers (Ghost, iCloud for Omarchy, Cloud Calendar), and each
-# repository pins its hash: change them all together.
+# verbatim with the installers of the owner's other products, and each
+# repository pins its hash: change it in all of them together.
 set -euo pipefail
 cd "$(dirname "$0")"
 
