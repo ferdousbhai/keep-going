@@ -6,15 +6,15 @@ work left, and answers `CONTINUE` with "Keep going." Node 22+, ESM, no runtime d
 
 ## Code index
 
-- `src/keep-going.mjs` — the hook for every CLI host: reads the host's stop payload from stdin
-  (argv[2] names the runner: `claude`, `codex`, `cursor`, ...), recovers the owner prompt from the
-  host's transcript, runs the reviewer (`run*Model`, with hooks disabled so it never re-enters),
-  parses the verdict, keeps the per-turn tally under `$XDG_STATE_HOME/keep-going`, writes the
-  optional audit log. `REVIEW_PROMPT` is the reviewer's instructions.
-- `src/pi.mjs`, `src/omp.mjs`, `src/opencode.mjs` — the Pi, Oh My Pi and OpenCode plugins.
-- `scripts/hosts.mjs` — shared registration facts: `STOP_EVENTS` per host, `HOOK_TIMEOUT`,
-  `hookEntry` (both the build and the installer must emit identical hook entries).
-- `scripts/install.mjs` — the `npx github:ferdousbhai/keep-going --<host>` installer
+- `src/keep-going.mjs`: the hook for every CLI host. Reads the host's stop payload from stdin
+  (`argv[2]` names the runner: `claude`, `codex`, `cursor`, ...), recovers the owner prompt from
+  the host's transcript, runs the reviewer (`run*Model` / `cliReviewer`, isolated so it never
+  re-enters), parses the verdict, keeps the per-turn tally under `$XDG_STATE_HOME/keep-going`,
+  and writes the optional audit log. `REVIEW_PROMPT` is the reviewer's instructions.
+- `src/pi.mjs`, `src/omp.mjs`, `src/opencode.mjs`: the Pi, Oh My Pi, and OpenCode plugins.
+- `scripts/hosts.mjs`: shared registration facts (`STOP_EVENTS` per host, `HOOK_TIMEOUT`,
+  `hookEntry`). Both the build and the installer must emit identical hook entries.
+- `scripts/install.mjs`: the `npx github:ferdousbhai/keep-going --<host>` installer
   (`--link`, `--audit-log`, `--status`, `--uninstall`, `--help`); writes each host's settings file.
   Codex has two registrations: its marketplace plugin (a config entry, read by `codexSource`) and
   `--codex`, a hook in `~/.codex/hooks.json`, which settings sync carries where a plugin isn't
@@ -25,29 +25,33 @@ work left, and answers `CONTINUE` with "Keep going." Node 22+, ESM, no runtime d
   (re-point hooks registered at the npx copy or at the package's path).
 - Arch package: `packaging/aur/keep-going/PKGBUILD` (arch=any, installs the committed bundles to
   `/usr/lib/keep-going` and `/usr/bin/keep-going`; `pkgver` stamped by the build).
-  `packaging/repo/` — the signed-repo `install.sh` (its `add_signed_repo` is shared byte-for-byte
+  `packaging/repo/`: the signed-repo `install.sh` (its `add_signed_repo` is shared byte-for-byte
   with the other products and hash-pinned) and its tests. `bin/build-package` (native, unsigned),
   `bin/arch-run` (disposable Arch chroot for CI), `bin/release` (maintainer-only signing and
   publishing), `bin/verify-release`.
-- `scripts/eval.mjs` — labels the stops in local Claude Code transcripts by outcome (nudge acted
-  on or declined, owner's "continue"/"yes" after a let-through stop) and, with `--replay N`,
-  re-reviews a sample with the current `REVIEW_PROMPT`. Run it before and after a prompt change.
-- `scripts/build.mjs` — esbuild bundles `src/*.mjs` into the shipped files, stamps
-  `package.json`'s version into the plugin manifests, and writes the Codex/Claude hook configs.
+- `scripts/eval.mjs`: labels the stops in local Claude Code transcripts by outcome (nudge acted
+  on or declined, owner's "continue"/"yes" after a let-through stop, or stop with background work
+  running) and, with `--replay N`, re-reviews a sample with the current `REVIEW_PROMPT`. Run it
+  before and after a prompt change.
+- `scripts/build.mjs`: esbuild bundles `src/*.mjs` into the shipped files, stamps
+  `package.json`'s version into the plugin manifests and PKGBUILD, and writes the Codex/Claude
+  hook configs.
 - Generated, committed, do not hand-edit: `plugins/keep-going/scripts/keep-going.mjs`,
   `extensions/{keep-going,omp,opencode}.js`, `plugins/keep-going/claude-hooks.json`, the `hooks`
-  field of `plugins/keep-going/.codex-plugin/plugin.json`, and the `version` fields of the
-  manifests. Edit `src/` or `scripts/` and run the build.
+  field of `plugins/keep-going/.codex-plugin/plugin.json`, `pkgver` in
+  `packaging/aur/keep-going/PKGBUILD`, and the `version` fields of the manifests. Edit `src/` or
+  `scripts/` and run the build.
 - Manifests: `.claude-plugin/marketplace.json` + `plugins/keep-going/.claude-plugin/plugin.json`
-  (Claude Code), `.agents/plugins/marketplace.json` + `.codex-plugin/plugin.json` (Codex),
-  `package.json` `pi`/`omp` fields (Pi / Oh My Pi).
-- `test/*.test.mjs` — unit tests (`node --test`); `test/pi.integration.mjs` needs an installed Pi.
+  (Claude Code), `.agents/plugins/marketplace.json` +
+  `plugins/keep-going/.codex-plugin/plugin.json` (Codex), `package.json` `pi`/`omp` fields
+  (Pi / Oh My Pi).
+- `test/*.test.mjs`: unit tests (`node --test`); `test/pi.integration.mjs` needs an installed Pi.
 
 ## Commands
 
 ```sh
 npm ci
-npm run check      # build, then unit tests — what CI runs
+npm run check      # build and unit tests (what CI runs)
 npm test           # unit tests only
 npm run test:pi    # end-to-end against an installed Pi with a mock provider
 bash packaging/repo/test.sh && python3 packaging/repo/test_arch.py   # installer + release scripts
@@ -67,9 +71,9 @@ the release is created only after it passes.
   path from every plugin, so one host's hook would run on the other.
 - Adding a host means: its events in `STOP_EVENTS`, a payload/transcript reader and reviewer in
   `src/keep-going.mjs`, installer support, tests, and the README's host notes.
-- Release: bump `version` in `package.json`, `npm run check` (stamps the manifests), update the
-  pinned-version examples in README.md (and, if `packaging/repo/install.sh` changed since the
-  last release, the Arch install command there: this version and the file's new SHA-256;
+- Release: bump `version` in `package.json`, `npm run check` (rebuilds and stamps the manifests
+  and PKGBUILD), update the pinned-version examples in README.md (and, if
+  `packaging/repo/install.sh` changed since the last release, the Arch install command there: this version and the file's new SHA-256;
   `packaging/repo/test.sh` says so and `bin/release` refuses a release whose README names an
   install.sh that is not its own), commit "Release X.Y.Z", then push an annotated tag made
   with `git tag -a --cleanup=verbatim vX.Y.Z -F notes.md` (without `--cleanup=verbatim` git

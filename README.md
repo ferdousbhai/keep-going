@@ -14,27 +14,26 @@ that is done](docs/keep-going.gif)
 ## How it works
 
 When the agent tries to end a turn, a reviewer model sees the last assistant
-message, the owner's request, the agent's message that request answers, and —
-after a nudge, on Claude Code, Codex, and Pi — what the agent said when it was
+message, the owner's request, the agent's message that request answers, and
+(after a nudge on Claude Code, Codex, and Pi) what the agent said when it was
 nudged, all redacted and truncated. It answers:
 
-- `CONTINUE` — the agent stopped with work in hand: it announced a step and
-  did not take it, stopped partway, or asked permission for an obvious next
-  step. Answering the latest message is not necessarily finishing the request,
-  which may carry forward from earlier turns.
-- `STOP` — the request is done, the agent is blocked, it is waiting on
-  something only the owner can give (consent to deploy, publish, send, spend,
-  or delete, an answer only the owner has, or which reading of their words
-  they meant), or it is waiting on work already running that will report
-  back.
+- `CONTINUE`: the agent stopped with work in hand (it announced a step and did
+  not take it, stopped partway, or asked permission for an obvious next step).
+  Answering the latest message is not necessarily finishing the request, which
+  may carry forward from earlier turns.
+- `STOP`: the request is done, the agent is blocked, it is waiting on something
+  only the owner can give (consent to deploy, publish, send, spend, or delete;
+  an answer only the owner has; or which reading of their words they meant), or
+  it is waiting on work already running that will report back.
 
 After a nudge, further progress can earn another; repeating the same promise
 or an already-explained blocker does not. The carried-forward requests and
 the previous nudge come from a reviewer prompt
 [Will Brown posted](https://x.com/willcb).
 
-`CONTINUE` blocks the stop with a fixed line — "Keep going." and three
-variations, rotated. The reviewer only decides; a reviewer that wrote its own
+`CONTINUE` blocks the stop with a fixed line ("Keep going." and three
+variations, rotated). The reviewer only decides; a reviewer that wrote its own
 line ended up arguing with an agent that had read far more than it. The one
 sentence it gives for its verdict goes to the audit log, never to the agent.
 
@@ -44,8 +43,8 @@ review: it is woken when that work reports back.
 
 Everything else lets the stop through: a missing binary, a timeout, an
 unparseable verdict, a bare completion token (`Done.`) with no owner prompt to
-weigh it against, or — on Claude Code, Codex, and Pi, which show where the
-last nudge fell — a stop after a nudge with no tool call in between: the agent
+weigh it against, or (on Claude Code, Codex, and Pi, which show where the last
+nudge fell) a stop after a nudge with no tool call in between, since the agent
 weighed the nudge and holds.
 
 At most 100 continuations per owner turn; past the cap the stop is accepted
@@ -58,8 +57,7 @@ subagent's turn: its stop ends its run, and nothing it waits on will wake it.
 
 On Codex, Claude Code, and Grok a fresh main-agent stop waits fifteen seconds
 first; an owner message landing in the transcript meanwhile lets the stop
-through. The host's own writes, such as Claude Code recording the final
-message after Stop fires, do not count.
+through.
 
 ## Install
 
@@ -102,14 +100,12 @@ The second line has root copy the installer to a file only root can write,
 check that copy against the SHA-256 this page was written for, and run that
 same copy, so nothing unchecked runs as root.
 
-Hooks then run the `keep-going` command (`keep-going hook <host>`), so updates
-arrive with `omarchy update` (or `pacman -Syu`) instead of another `npx` run.
-The registered command names no path, so a settings file you carry between
-computers (a dotfiles repository, Omacloud) holds a hook that works on each
-one with the package installed, and lets every stop through where it isn't.
-The installer re-points hooks an earlier `npx` install or an earlier package
-registered for you (`keep-going --migrate`, keeping `--audit-log`); hooks
-linked to a checkout are left alone.
+Hooks then run `keep-going hook <host>` with no hardcoded path, so updates
+arrive with `omarchy update` (or `pacman -Syu`) instead of another `npx` run,
+and synced settings work on any computer with the package installed. The
+installer runs `keep-going --migrate` to re-point hooks from an earlier `npx`
+or path-based package install while keeping `--audit-log`; hooks linked to a
+checkout are left alone.
 
 Codex has two routes. The marketplace plugin is the one to use on a single
 computer. `--codex` writes the hook into `~/.codex/hooks.json` instead, which
@@ -126,7 +122,7 @@ settings (a dotfiles repository, Omacloud):
 | Host | What to do there |
 |---|---|
 | Pi | Nothing. Pi fetches the package named in its settings the first time it starts. |
-| Claude Code, Muse, Ghost, Grok, Cursor, Copilot, Antigravity (registered with the `keep-going` command) | Install the package. The hook in the settings names no path, so it works as soon as `keep-going` is there, and lets every stop through until then. |
+| Claude Code, Muse, Ghost, Grok, Cursor, Copilot, Antigravity (registered with `keep-going`) | Install the package; the synced hook works as soon as `keep-going` is installed, and lets stops through until then. |
 | Codex, with `--codex` | The same: install the package. `hooks.json` arrived with the settings. |
 | Codex, with the marketplace plugin only | Run `codex plugin marketplace upgrade keep-going`. Codex's config names the plugin, but Codex doesn't fetch it by itself, and reviews nothing until you do. |
 | OpenCode | Run `keep-going --opencode`: its plugin is a file in OpenCode's own folder. |
@@ -137,8 +133,8 @@ registered on, so register again on each one.
 One route per host otherwise: a plugin and an `npx` hook together review every stop
 twice. `--all` covers Claude Code, Muse, Ghost, and Grok. Grok also runs
 `~/.claude/settings.json` hooks, so `--claude` alone covers it; with both
-installed, the Claude copy stands down on Grok. Inside a Ghost turn — `GHOST`
-in the environment, or for Muse a Ghost conversation directory — every other
+installed, the Claude copy stands down on Grok. Inside a Ghost turn (`GHOST`
+in the environment, or for Muse a Ghost conversation directory), every other
 copy stands down and Ghost reviews through its own `session_stop` hook.
 
 Installs track `main`. To pin, use a tag: `--ref v0.25.0` for Codex,
@@ -149,7 +145,7 @@ Installer flags:
 
 - `--link` registers this checkout instead of a copy; switching either way
   replaces the registration.
-- `--audit-log PATH` writes `KEEP_GOING_AUDIT_LOG` into each hook command, for
+- `--audit-log [PATH]` writes `KEEP_GOING_AUDIT_LOG` into each hook command, for
   Muse, which passes a hook no environment; reinstalling without it drops it.
   With no path it is `audit.jsonl` in keep-going's state directory, and the
   command still names no path.
@@ -200,18 +196,18 @@ every other host on its CLI's configured default. Thinking is as low as the host
 Claude, and Grok; Pi off where the model's catalog allows it, else its lowest
 listed level; every other host at its CLI's default.
 
-Reviewers run without tools — Codex with its shell in a read-only sandbox;
-Muse, which has no such switch, without web tools in a scratch directory;
-Cursor in ask mode and Antigravity in plan mode, read-only in a scratch
-directory; OpenCode and Oh My Pi with their own tools in a scratch directory,
-since OpenCode's free tier refuses a reduced tool set and Oh My Pi's switch is
-unconfirmed.
+Reviewers run without tools where the host allows: Codex with its shell in a
+read-only sandbox; Muse, which has no such switch, without web tools in a
+scratch directory; Cursor in ask mode and Antigravity in plan mode, read-only
+in a scratch directory; OpenCode and Oh My Pi with their own tools in a scratch
+directory, since OpenCode's free tier refuses a reduced tool set and Oh My Pi's
+switch is unconfirmed.
 
 No reviewer re-enters keep-going: Codex runs with hooks disabled, Claude in
 safe mode, Grok in single-prompt mode, Cursor in print mode, OpenCode 1.x with
-`--pure`, Oh My Pi with `--no-extensions`, and Muse under a config overlay with no settings — a
-non-default `XDG_CONFIG_HOME` is unreachable from a hook, and its review then
-fails open. Copilot, Antigravity, Ghost, and OpenCode 2.x (which has no
+`--pure`, Oh My Pi with `--no-extensions`, and Muse under a config overlay with
+no settings (a non-default `XDG_CONFIG_HOME` is unreachable from a hook, so its
+review fails open). Copilot, Antigravity, Ghost, and OpenCode 2.x (which has no
 `--pure`; its reviewer runs `--standalone`, off the owner's background service)
 run the owner's own CLI, whose hooks cannot be switched off for one run, so
 `KEEP_GOING_REVIEWING` marks the reviewer's process and its stop goes
@@ -243,10 +239,10 @@ replies there (mode 0600), overwritten every turn.
 runs end-to-end tests against an installed Pi with a mock provider.
 
 `node scripts/eval.mjs` labels the stops in your Claude Code transcripts by what
-happened next — a nudge the agent acted on or declined, a stop you answered
-with "continue" or "yes", a stop made while background work it launched was
-still running — and `--replay N` re-reviews N of each with the
-current prompt, so a prompt change can be measured before it ships. It reads
-only your local transcripts and sends them to `claude`, as the hook does. To try the
-Pi extension: `npm run build`, `pi install /absolute/path/to/keep-going`,
+happened next (a nudge the agent acted on or declined, a stop you answered with
+"continue" or "yes", or a stop made while background work it launched was still
+running), and `--replay N` re-reviews N of each with the current prompt so a
+prompt change can be measured before it ships. It reads only your local
+transcripts and sends them to `claude`, as the hook does. To try the Pi
+extension: `npm run build`, `pi install /absolute/path/to/keep-going`,
 `/reload`; install one source, not both.
