@@ -1,5 +1,21 @@
 # keep going
 
+> **Retired on 2026-12-11.** `keep-going` is no longer developed and gets no more
+> releases. Built-in agent loops such as Antigravity's `/goal` cover long-running
+> tasks without maintaining Stop hooks across ten separate CLIs. The code and
+> releases stay here as they were at 0.25.0.
+>
+> To remove it from a computer:
+>
+> ```sh
+> keep-going --uninstall --claude --muse --ghost --grok --codex --cursor --copilot --agy --opencode
+> sudo pacman -Rns keep-going
+> sudo sed -i '\|^Include = /etc/pacman.d/keep-going-.*\.conf$|d' /etc/pacman.conf
+> sudo rm -f /etc/pacman.d/keep-going-*.conf
+> rm -f ~/.config/omarchy/hooks/pre-refresh-pacman.d/keep-going-*
+> rm -rf ~/.local/state/keep-going
+> ```
+
 A Stop hook for Codex, Claude Code, Muse Code, Ghost, Grok, Cursor CLI, GitHub
 Copilot CLI, and Antigravity, and a native plugin for Pi, Oh My Pi, and
 OpenCode, that tells the agent to keep going when work remains.
